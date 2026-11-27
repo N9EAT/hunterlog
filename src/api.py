@@ -12,6 +12,7 @@ from api_cat import CatApi
 from api_extras import ExtrasApi
 from api_hidden_spots import HiddenSpotsApi
 from api_imports import ImportApi
+from county_hunter import CountyHunterApi  # county hunter fork
 from bands import get_band, get_name_of_band, bandNames
 from db.db import DataBase
 from db.models.activators import Activator, ActivatorSchema
@@ -58,6 +59,7 @@ class JsApi:
             self.db, self.programs, self._metadata)
         self.callsign_notes = CallNotesApi(self.db, self.programs)
         self.extras = ExtrasApi(self.db, self.programs)
+        self.county_hunter = CountyHunterApi(self.db)  # county hunter fork
 
         logging.debug("init logger...")
         lp = LoggerParams(

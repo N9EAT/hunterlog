@@ -19,6 +19,7 @@ import { checkApiResponse2 } from '../Utilities/util';
 import HandleSpotRowClick from './HandleSpotRowClick';
 import ProgramIcon from '../Icons/ProgramIcon';
 import ScanButton from './ScanButton';
+import NeededCountyChip from '../CountyHunter/NeededCountyChip'; // county hunter fork
 import { useMessageQueue } from '../MessageContext';
 
 import debounce from 'lodash/debounce';
@@ -110,6 +111,7 @@ const columns: GridColDef[] = [
                         horizontal: 'left',
                     }}>
                     <span id="parkName">{x.row.reference} - {x.row.name}</span>
+                    <NeededCountyChip row={x.row} />
                 </Badge>
             )
         }

@@ -5,6 +5,7 @@ import MigrateMenuItem from './MigrateMenuItem';
 import OpenUserDirectoryMenuItem from './OpenUserDirectoryMenuItem';
 import OpenLogFileMenuItem from './OpenLogFileMenuItem';
 import DebugToolsMenuItem from './DebugToolsMenuItem';
+import CountyHunterMenuItem from '../../../CountyHunter/CountyHunterMenuItem'; // county hunter fork
 
 
 export default function ExtrasDropdownMenu() {
@@ -54,6 +55,10 @@ export default function ExtrasDropdownMenu() {
                 open={openMenu}
                 onClose={handleClose}
             >
+                <MenuItem onKeyDown={avoidBubblingUp} >
+                    <CountyHunterMenuItem />
+                </MenuItem>
+                <Divider />
                 <MenuItem onKeyDown={avoidBubblingUp} >
                     <MigrateMenuItem />
                 </MenuItem>
