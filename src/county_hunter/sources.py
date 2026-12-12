@@ -11,13 +11,14 @@ Two sources, tried in order:
    The format is detected from the fields, so file names don't matter.
    Newer files win when two files have the same reference.
 
-2. Hunterlog - Hunterlog's own lookup (utils/county.py). Today this covers
-   POTA and KFF only.
+2. Hunterlog - Hunterlog's own lookup (utils/county.py): POTA, WWFF and,
+   since dev12 of 2026-11-30, SOTA (hl_county_sota_file.json, downloaded
+   from hunterlog.us).
 
-SWITCHING OVER when Hunterlog ships the newer KFF data or SOTA counties:
-turn off "Use my own county files" in Extras > County Hunter (or delete the
-files). If Hunterlog adds SOTA under a new function, add it to
-HunterlogSource.lookup() below - nothing else needs to change.
+SWITCHING OVER: once Hunterlog's downloaded files have the same data as
+yours, turn off "Use my own county files" in Extras > County Hunter (or
+delete the files). If Hunterlog changes how lookups are called again,
+HunterlogSource.lookup() below is the only place to update.
 '''
 
 import json
@@ -120,11 +121,31 @@ class HunterlogSource:
             log.warning('county_hunter: Hunterlog county file unavailable',
                         exc_info=ex)
 
+    @staticmethod
+    def program_for(ref: str) -> Optional[str]:
+        '''Hunterlog program name for a reference, by its format.'''
+        if ref.startswith('US-'):
+            return 'POTA'
+        if ref.startswith('KFF-'):
+            return 'WWFF'
+        if '/' in ref:
+            return 'SOTA'   # e.g. W0C/FR-001
+        return None
+
     def lookup(self, ref: str) -> Optional[County]:
         if self._county is None:
             return None
-        # POTA (US-) and WWFF (KFF-) only, as of Hunterlog 0.0.12
-        return parse_hl_county(self._county.get_county_str(ref))
+        program = self.program_for(ref)
+        if program is None:
+            return None
+        try:
+            # dev12 after 2026-11-30: get_county_str(ref, program),
+            # covers POTA, WWFF and SOTA (hl_county_sota_file.json)
+            s = self._county.get_county_str(ref, program)
+        except TypeError:
+            # older Hunterlog: get_county_str(ref), POTA and KFF only
+            s = self._county.get_county_str(ref)
+        return parse_hl_county(s)
 
 
 class Resolver:

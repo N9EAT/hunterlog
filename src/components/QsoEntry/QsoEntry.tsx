@@ -12,7 +12,7 @@ import './QsoEntry.scss'
 import QsoTimeEntry from './QsoTimeEntry';
 import { Qso } from '../../@types/QsoTypes';
 import { checkApiResponse2, showErrorToast } from '../Utilities/util';
-import { checkReferenceForPota, checkReferenceForSota, checkReferenceForWwbota, checkReferenceForWwff, checkForValidRefs, sigCheckers } from '../Utilities/referenceUtils';
+import { checkReferenceForPota, checkReferenceForSota, checkReferenceForWwbota, checkReferenceForWwff, checkForValidRefs, sigCheckers, checkReferenceForWhota } from '../Utilities/referenceUtils';
 import { getStateFromLocDesc } from '../Utilities/pota';
 import { Park } from '../../@types/Parks';
 import { getModeDefaultRst } from '../Utilities/defaultRst';
@@ -42,7 +42,8 @@ const defaultQso: Qso = {
     state: '',
     pota_ref: undefined,
     sota_ref: undefined,
-    wwff_ref: undefined
+    wwff_ref: undefined,
+    county: undefined
 }
 
 
@@ -329,13 +330,14 @@ export default function QsoEntry() {
 
 
     function onParkEntry(park: string) {
-        function updateQsoData(grid6: string, sig: string, sig_info: string, state: string) {
+        function updateQsoData(grid6: string, sig: string, sig_info: string, state: string, county: string) {
             function setLocalQso() {
                 const newQso = { ...qso };
                 newQso.gridsquare = grid6;
                 newQso.sig = sig;
                 newQso.sig_info = sig_info;
                 newQso.state = state;
+                newQso.county = county;
                 setQso(newQso);
                 return newQso;
             }
@@ -346,6 +348,7 @@ export default function QsoEntry() {
                 newCtxData.qso.sig = sig;
                 newCtxData.qso.sig_info = sig_info;
                 newCtxData.qso.state = state;
+                newCtxData.qso.county = county;
                 setData(newCtxData);
 
                 setLocalQso();
@@ -364,18 +367,24 @@ export default function QsoEntry() {
 
             const isSota = checkReferenceForSota(park);
             const isWwff = checkReferenceForWwff(park);
+            const isWaho = checkReferenceForWhota(park);
+            const isBunker = checkReferenceForWwbota(park)
 
             let sig = 'POTA';
             if (isSota)
-                sig = 'SOTA'
+                sig = 'SOTA';
             else if (isWwff)
-                sig = 'WWFF'
+                sig = 'WWFF';
+            else if (isWaho)
+                sig = 'WHOTA';
+            else if (isBunker)
+                sig = 'WWBOTA';
 
             window.pywebview.api.get_reference(sig, park)
                 .then((r: string) => {
                     const result = checkApiResponse2(r, addMessage);
                     if (!result.success) {
-                        console.log("get_qso_from_spot failed: " + result.message);
+                        console.log("get_reference failed: " + result.message);
                         return;
                     }
                     const p = JSON.parse(result.park_data) as Park;
@@ -383,14 +392,26 @@ export default function QsoEntry() {
 
                     let state = '';
                     if (sig == 'POTA')
-                        state = getStateFromLocDesc(p.locationDesc)
+                        state = getStateFromLocDesc(p.locationDesc);
 
-                    updateQsoData(
-                        p.grid6,
-                        sig,
-                        p.reference,
-                        state
-                    );
+                    console.log('getting county...');
+
+                    window.pywebview.api.get_reference_county(sig, park)
+                        .then((r2: string) => {
+                            console.log('...got', r2);
+
+                            const result2 = checkApiResponse2(r2, addMessage);
+                            const cnty = result2.county as string;
+                            if (result2.success) {
+                                updateQsoData(
+                                    p.grid6,
+                                    sig,
+                                    p.reference,
+                                    state,
+                                    cnty
+                                );
+                            }
+                        });
                 });
         }
 
@@ -398,7 +419,7 @@ export default function QsoEntry() {
 
         if (park === null || park === '') {
             // clear out values
-            updateQsoData('', '', '', '');
+            updateQsoData('', '', '', '', '');
             return;
         }
 
@@ -503,17 +524,20 @@ export default function QsoEntry() {
     }, [contextData.rigFreqRead]);
 
     React.useEffect(() => {
-        function handleEscapeKey(event: KeyboardEvent) {
-            if (event.code === 'Escape') {
-                handleClearClick(null);
-            }
-        }
         const swapStr = window.localStorage.getItem("SWAP_RST_ORDER") || '1';
         setIsSwapped(parseInt(swapStr) == 1 ? true : false);
+    }, []);
 
+    const handleEscapeKey = React.useCallback((event: KeyboardEvent) => {
+        if (event.code === 'Escape') {
+            handleClearClick(null);
+        }
+    }, [contextData]);
+
+    React.useEffect(() => {
         document.addEventListener('keydown', handleEscapeKey)
         return () => document.removeEventListener('keydown', handleEscapeKey)
-    }, []);
+    }, [handleEscapeKey]);
 
     const textFieldStyle: React.CSSProperties = { fontSize: 14, textTransform: "uppercase" };
     const otherOpsStyle: React.CSSProperties = { fontSize: 12, textTransform: "uppercase", color: 'orange', margin: '5px' };

@@ -40,7 +40,7 @@ Makes `window.pywebview.api.county_hunter.*` available to the front end.
 
 | Where | Line |
 |---|---|
-| imports, after `import ScanButton from './ScanButton';` | `import NeededCountyChip from '../CountyHunter/NeededCountyChip'; // county hunter fork` |
+| imports, after `import { checkApiResponse2 } from '../Utilities/util';` | `import NeededCountyChip from '../CountyHunter/NeededCountyChip'; // county hunter fork` |
 | `reference` column `renderCell`, right after `<span id="parkName">...</span>`, inside `<Badge>` | `<NeededCountyChip row={x.row} />` |
 
 ## 2. New files
@@ -74,7 +74,10 @@ Makes `window.pywebview.api.county_hunter.*` available to the front end.
 Not changed, but check these first if an upstream update breaks the add-on:
 
 - County data: the `county` field on spots and QSOs (`"ST, County"`),
-  `utils/county.py` `County().get_county_str(ref)`, `data/hl_county_file.json`.
+  `utils/county.py` `County().get_county_str(ref, program)` (program is
+  `POTA`, `WWFF` or `SOTA`; it was `get_county_str(ref)` before dev12 of
+  2026-11-30, and `sources.py` handles both), the downloaded files
+  `hl_county_file.json` and `hl_county_sota_file.json`.
 - Database and settings: `db.qsos.get_qsos_from_app()`, `db.session`,
   `db.config.get_value('my_call')` and `'my_grid6'`; `Qso` columns `call, freq,
   mode, qso_date, time_on, rst_sent, rst_recv, name, gridsquare, sig, sig_info,
@@ -97,16 +100,22 @@ Lookup order for every spot and QSO:
    - Hunterlog's own `[{POTA-ID, WWFF-ID, LOCATION, COUNTIES}]`
    A reference listed with more than one county (e.g. KFF-0680, Gateway) gets
    no county.
-2. Hunterlog's lookup (`utils/county.py`, POTA and KFF only as of 0.0.12).
+2. Hunterlog's lookup (`utils/county.py`): POTA, WWFF and SOTA. The program
+   is picked from the reference format in `HunterlogSource.program_for()`:
+   `US-` POTA, `KFF-` WWFF, anything with `/` SOTA.
 3. The county Hunterlog saved on the spot or QSO.
 
-When Hunterlog ships the newer KFF data or SOTA counties:
+Status as of 2026-12-12:
 
-- Untick **Use my own county files** in Extras > County Hunter, or delete
-  the files from the folder.
-- If SOTA arrives in `County().get_county_str()`, nothing else changes. If it
-  arrives as a new function, call it in `HunterlogSource.lookup()` in
-  `src/county_hunter/sources.py`.
+| Data | On hunterlog.us | Own file still needed? |
+|---|---|---|
+| SOTA (`sota_lookup.json`) | yes, `hl_county_sota_file.json`, identical (29,220 summits) | no, can be deleted |
+| KFF/POTA (`kff_single_county_20261028_2046.json`) | no, still the 2026-11-10 file (missing 267 parks, 55 differ) | yes |
+
+When hunterlog.us has the newer KFF data, untick **Use my own county files**
+in Extras > County Hunter, or delete the files from the folder. If Hunterlog
+changes how lookups are called again, `HunterlogSource.lookup()` in
+`src/county_hunter/sources.py` is the only place to update.
 
 Known data problems handled in `counties.py`:
 
@@ -128,15 +137,27 @@ Known data problems handled in `counties.py`:
   (`'Continents' object has no attribute 'pota'`) until `continents.json`
   and `wwff_continents.json` are copied from `data/` into the user data folder.
 
-## 6. Taking upstream updates
+## 6. Merge history
+
+| Date | Upstream | Result |
+|---|---|---|
+| 2026-11-27 | dev12 at 753a744 (2 commits) | clean |
+| 2026-12-12 | dev12 at 0e19a6e (30 commits: WHOTA, QRZ lookup, SOTA counties, themes, spot grid rework) | conflict in `SpotViewer.tsx` imports only (upstream removed 3 imports); `sources.py` updated for `get_county_str(ref, program)`; new Python packages, run `pip install -r requirements.txt` |
+
+## 7. Taking upstream updates
+
+Run these in the project folder (`C:\Users\marti\Documents\hunterlog_county`):
 
 ```powershell
 git fetch upstream
 git merge upstream/dev12
-npm run start
+.\.venv\Scripts\python -m pip install -r requirements.txt
+npm install
+npm run build
+git push
 ```
 
-`npm run start` rebuilds the front end and runs the app.
+`npm run build` rebuilds `dist\hunterlog.exe`; close Hunterlog first.
 
 Local setup (not in git): `.venv` (Python 3.9; install `greenlet` as a
 prebuilt wheel first: `pip install --only-binary=greenlet "greenlet>=3.1.0"`),

@@ -89,9 +89,7 @@ class WwffProgram(Program):
                 wwff_to_add.locationDesc
             )
 
-            county_str = WwffProgram.county_file.get_county_str(
-                wwff_to_add.reference)
-            wwff_to_add.county = county_str
+            wwff_to_add.county = self.get_county(wwff_to_add.reference)
 
             statement = sa.select(Spot) \
                 .filter_by(activator=wwff_to_add.activator) \
@@ -196,6 +194,9 @@ class WwffProgram(Program):
         return r
 
     def parse_spots_data(self, spot_data) -> list[Spot]:
+        if spot_data is None:
+            return []
+
         res: list[Spot] = []
         id = 0
         for wwff in spot_data['RCD']:
@@ -227,3 +228,7 @@ class WwffProgram(Program):
                     result[k] += 1
 
         return result
+
+    def get_county(self, ref) -> str:
+        county_str = WwffProgram.county_file.get_county_str(ref, 'WWFF')
+        return county_str
